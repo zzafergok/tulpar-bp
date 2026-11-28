@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tulpar
+          POSTGRES_PASSWORD: tulpar
+          POSTGRES_DB: tulpar_bp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ENV: test
+      DATABASE__URL: postgresql+asyncpg://tulpar:tulpar@127.0.0.1:5432/tulpar_bp_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      JWT__ACCESS_SECRET: ci-access-secret-minimum-32-characters!!
+      JWT__REFRESH_SECRET: ci-refresh-secret-minimum-32-characters!
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync environment
+        run: uv sync --frozen
+
+      - name: Lint and format check
+        run: |
+          uv run ruff check src tests scripts migrations
+          uv run ruff format --check src tests scripts migrations
+
+      - name: Strict static typing
+        run: uv run mypy --strict src tests
+
+      - name: Architecture boundaries
+        run: uv run lint-imports
+
+      - name: Apply migrations and verify drift
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+
+      - name: Run test suite with coverage gate
+        run: uv run pytest --cov=app.modules --cov-report=term-missing --cov-fail-under=85
+
+      - name: Dependency and security audit
+        run: |
+          uv run pip-audit
+          uv run deptry src
+
+      - name: Verify Docker image build
+        run: docker build -f docker/Dockerfile -t tulpar-bp:ci .

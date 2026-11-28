@@ -1,0 +1,19 @@
+from collections.abc import AsyncIterator
+from typing import cast
+
+from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """Provide request-scoped AsyncSession without implicit auto-commit on exit."""
+    factory = cast(
+        async_sessionmaker[AsyncSession],
+        request.app.state.session_factory,
+    )
+    async with factory() as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise

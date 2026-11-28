@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy --strict
+        entry: uv run mypy --strict src tests
+        language: system
+        pass_filenames: false
+      - id: import-linter
+        name: lint-imports
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
