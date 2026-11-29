@@ -40,7 +40,7 @@ jobs:
       JWT__REFRESH_SECRET: ci-refresh-secret-minimum-32-characters!
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v5
         with:
